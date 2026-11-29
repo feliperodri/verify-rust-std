@@ -383,6 +383,29 @@ macro_rules! saturating_impl {
         #[stable(feature = "saturating_int_impl", since = "1.74.0")]
         #[rustc_const_unstable(feature = "const_ops", issue = "143802")] }
 
+        /// The exact remainder is always in range, so it is returned unchanged. For signed types
+        /// this includes `MIN % -1`, which is `0` (the primitive `%` panics on it, because
+        /// `MIN / -1` overflows).
+        ///
+        /// # Panics
+        ///
+        /// This operation will panic if `other` is zero.
+        ///
+        /// # Examples
+        ///
+        /// ```
+        /// use std::num::Saturating;
+        ///
+        #[doc = concat!("assert_eq!(Saturating(1", stringify!($t), "), Saturating(5", stringify!($t), ") % Saturating(2));")]
+        #[doc = concat!("assert_eq!(Saturating(0", stringify!($t), "), Saturating(", stringify!($t), "::MAX) % Saturating(1));")]
+        #[doc = concat!("assert_eq!(Saturating(0", stringify!($t), "), Saturating(", stringify!($t), "::MIN) % Saturating(1));")]
+        /// ```
+        ///
+        /// ```should_panic
+        /// use std::num::Saturating;
+        ///
+        #[doc = concat!("let _ = Saturating(1", stringify!($t), ") % Saturating(0);")]
+        /// ```
         #[stable(feature = "saturating_int_impl", since = "1.74.0")]
         #[rustc_const_unstable(feature = "const_ops", issue = "143802")]
         const impl Rem for Saturating<$t> {
@@ -390,7 +413,10 @@ macro_rules! saturating_impl {
 
             #[inline]
             fn rem(self, other: Saturating<$t>) -> Saturating<$t> {
-                Saturating(self.0.rem(other.0))
+                // For signed types, `MIN % -1` overflows (because `MIN / -1` does), even
+                // though the exact result, 0, is in range. `wrapping_rem` returns 0 there and
+                // is the same as `%` everywhere else, including the panic on a zero divisor.
+                Saturating(self.0.wrapping_rem(other.0))
             }
         }
         forward_ref_binop! { impl Rem, rem for Saturating<$t>, Saturating<$t>,

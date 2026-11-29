@@ -1047,5 +1047,40 @@ macro_rules! int_module {
                 assert_eq_const_safe!(Option<$T>: <$T>::checked_div_exact(0, 0), None);
             }
         }
+
+        #[test]
+        fn test_saturating_rem_min_neg_one() {
+            use core::num::Saturating;
+            // The exact remainder `MIN % -1 == 0` is in range, so no form of `%`/`%=` on
+            // `Saturating` may panic.
+            let (a, b) = (Saturating(MIN), Saturating(-1 as $T));
+            assert_eq!(a % b, Saturating(0));
+            assert_eq!(&a % b, Saturating(0));
+            assert_eq!(a % &b, Saturating(0));
+            assert_eq!(&a % &b, Saturating(0));
+            let mut x = a;
+            x %= b;
+            assert_eq!(x, Saturating(0));
+            let mut x = a;
+            x %= &b;
+            assert_eq!(x, Saturating(0));
+            let mut x = a;
+            x %= -1 as $T;
+            assert_eq!(x, Saturating(0));
+            let mut x = a;
+            x %= &(-1 as $T);
+            assert_eq!(x, Saturating(0));
+            // Agrees with the primitive `%` wherever that does not overflow.
+            assert_eq!(Saturating(MIN) % Saturating(2 as $T), Saturating(MIN % 2));
+            assert_eq!(Saturating(-7 as $T) % Saturating(3 as $T), Saturating(-1 as $T));
+            assert_eq!(Saturating(MAX) % Saturating(-1 as $T), Saturating(0));
+        }
+
+        #[test]
+        #[should_panic(expected = "divisor of zero")]
+        fn test_saturating_rem_by_zero_panics() {
+            use core::num::Saturating;
+            let _ = Saturating(1 as $T) % Saturating(core::hint::black_box(0 as $T));
+        }
     };
 }
